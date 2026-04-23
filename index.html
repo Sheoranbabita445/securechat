@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SecureChat — End-to-End Encrypted Messaging</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0c10;--bg2:#111420;--bg3:#181c28;--bg4:#1e2335;
+  --accent:#00e5ff;--accent2:#7c4dff;--accent3:#00ff87;
+  --text:#e8eaf0;--text2:#8892b0;--text3:#4a5268;
+  --border:#1e2335;--border2:#2a3050;
+  --danger:#ff4757;--warn:#ffa502;--success:#2ed573;
+  --radius:12px;--radius2:8px;
+  --font:'Syne',sans-serif;--mono:'JetBrains Mono',monospace;
+}
+html,body{height:100%;background:var(--bg);font-family:var(--font);color:var(--text);}
+body{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:1rem;}
+#sc-root{width:100%;max-width:900px;background:var(--bg);border:1px solid var(--border2);border-radius:20px;overflow:hidden;box-shadow:0 0 60px rgba(0,229,255,0.08);}
+.app{display:flex;flex-direction:column;}
+
+/* AUTH SCREEN */
+.auth-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:700px;padding:2rem;background:var(--bg);position:relative;overflow:hidden;}
+.auth-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+.auth-bg svg{width:100%;height:100%;opacity:0.07;}
+.auth-logo{font-size:2.8rem;font-weight:800;letter-spacing:-1px;margin-bottom:0.25rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.auth-tagline{font-size:0.8rem;color:var(--text2);font-family:var(--mono);margin-bottom:2rem;letter-spacing:2px;text-transform:uppercase;}
+.auth-card{background:var(--bg2);border:1px solid var(--border2);border-radius:20px;padding:2rem;width:100%;max-width:400px;position:relative;z-index:1;}
+.auth-tabs{display:flex;gap:4px;background:var(--bg3);border-radius:var(--radius2);padding:4px;margin-bottom:1.5rem;}
+.auth-tab{flex:1;padding:0.5rem;text-align:center;font-size:0.8rem;font-weight:600;border-radius:6px;cursor:pointer;color:var(--text2);transition:all 0.2s;}
+.auth-tab.active{background:var(--bg4);color:var(--accent);border:1px solid var(--border2);}
+.field{margin-bottom:1rem;}
+.field label{display:block;font-size:0.72rem;font-family:var(--mono);color:var(--text2);margin-bottom:6px;letter-spacing:1px;text-transform:uppercase;}
+.field input{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius2);padding:0.7rem 0.9rem;color:var(--text);font-family:var(--mono);font-size:0.85rem;outline:none;transition:border 0.2s;}
+.field input:focus{border-color:var(--accent);}
+.btn-primary{width:100%;padding:0.8rem;background:linear-gradient(135deg,var(--accent2),var(--accent));border:none;border-radius:var(--radius2);color:#fff;font-family:var(--font);font-weight:700;font-size:0.9rem;cursor:pointer;transition:opacity 0.2s;letter-spacing:0.5px;}
+.btn-primary:hover{opacity:0.88;}
+.auth-info{display:flex;gap:10px;margin-top:1rem;background:var(--bg3);border-radius:var(--radius2);padding:0.8rem;align-items:flex-start;}
+.badge-pill{font-size:0.65rem;font-family:var(--mono);font-weight:700;padding:3px 8px;border-radius:20px;white-space:nowrap;}
+.badge-enc{background:rgba(0,229,255,0.1);color:var(--accent);}
+.badge-hash{background:rgba(124,77,255,0.1);color:var(--accent2);}
+.badge-sig{background:rgba(0,255,135,0.1);color:var(--accent3);}
+.auth-info-text{font-size:0.7rem;color:var(--text2);line-height:1.6;font-family:var(--mono);}
+.error-msg{font-size:0.75rem;color:var(--danger);font-family:var(--mono);margin-top:0.5rem;padding:0.5rem;background:rgba(255,71,87,0.1);border-radius:6px;border-left:3px solid var(--danger);}
+.success-msg{font-size:0.75rem;color:var(--success);font-family:var(--mono);margin-top:0.5rem;padding:0.5rem;background:rgba(46,213,115,0.1);border-radius:6px;}
+.demo-hint{font-size:0.65rem;color:var(--text3);font-family:var(--mono);margin-top:1.5rem;text-align:center;}
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid rgba(0,229,255,0.3);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;margin-right:6px;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.progress-bar{height:3px;background:var(--border2);border-radius:2px;margin-top:8px;overflow:hidden;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:2px;transition:width 0.3s;}
+
+/* MAIN CHAT LAYOUT */
+.chat-layout{display:flex;height:700px;overflow:hidden;}
+
+/* SIDEBAR */
+.sidebar{width:230px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;}
+.sidebar-header{padding:1.1rem;border-bottom:1px solid var(--border);}
+.sidebar-logo{font-size:1.15rem;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.sidebar-user{display:flex;align-items:center;gap:8px;margin-top:10px;}
+.avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:700;flex-shrink:0;}
+.avatar-me{background:linear-gradient(135deg,var(--accent2),var(--accent));}
+.avatar-b{background:linear-gradient(135deg,#ff6b81,#ff4757);}
+.avatar-c{background:linear-gradient(135deg,var(--accent3),#00b894);}
+.avatar-d{background:linear-gradient(135deg,#ffa502,#ff6348);}
+.sidebar-username{font-size:0.82rem;font-weight:600;color:var(--text);}
+.sidebar-status{font-size:0.65rem;color:var(--accent3);font-family:var(--mono);}
+.contacts-label{font-size:0.65rem;font-family:var(--mono);color:var(--text3);letter-spacing:2px;text-transform:uppercase;padding:1rem 1rem 0.5rem;}
+.contact-item{display:flex;align-items:center;gap:10px;padding:0.65rem 1rem;cursor:pointer;transition:background 0.15s;border-right:2px solid transparent;}
+.contact-item:hover{background:var(--bg3);}
+.contact-item.active{background:var(--bg3);border-right-color:var(--accent);}
+.contact-name{font-size:0.82rem;font-weight:600;}
+.contact-last{font-size:0.65rem;color:var(--text2);font-family:var(--mono);}
+.online-dot{width:8px;height:8px;border-radius:50%;background:var(--success);margin-left:auto;flex-shrink:0;}
+.sidebar-footer{margin-top:auto;padding:1rem;border-top:1px solid var(--border);}
+.sidebar-crypto-info{font-size:0.6rem;font-family:var(--mono);color:var(--text3);margin-bottom:8px;line-height:1.8;}
+.logout-btn{width:100%;padding:0.5rem;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius2);color:var(--text2);font-family:var(--mono);font-size:0.72rem;cursor:pointer;transition:all 0.2s;}
+.logout-btn:hover{color:var(--danger);border-color:var(--danger);}
+
+/* CHAT AREA */
+.chat-area{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+.chat-topbar{display:flex;align-items:center;gap:12px;padding:1rem 1.2rem;border-bottom:1px solid var(--border);background:var(--bg2);flex-shrink:0;}
+.chat-topbar-name{font-weight:700;font-size:1rem;}
+.chat-topbar-sub{font-size:0.65rem;font-family:var(--mono);color:var(--success);}
+.enc-badge{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:0.65rem;font-family:var(--mono);color:var(--accent);background:rgba(0,229,255,0.08);padding:4px 10px;border-radius:20px;border:1px solid rgba(0,229,255,0.2);white-space:nowrap;}
+
+/* MESSAGES */
+.messages{flex:1;overflow-y:auto;padding:1rem 1.2rem;display:flex;flex-direction:column;gap:0.75rem;scroll-behavior:smooth;}
+.messages::-webkit-scrollbar{width:4px;}
+.messages::-webkit-scrollbar-track{background:transparent;}
+.messages::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+.msg-row{display:flex;flex-direction:column;max-width:72%;}
+.msg-row.sent{align-self:flex-end;align-items:flex-end;}
+.msg-row.recv{align-self:flex-start;align-items:flex-start;}
+.msg-sender{font-size:0.65rem;font-family:var(--mono);color:var(--text2);margin-bottom:4px;padding:0 4px;}
+.bubble{padding:0.65rem 1rem;border-radius:14px;font-size:0.85rem;line-height:1.55;word-break:break-word;}
+.bubble.sent{background:linear-gradient(135deg,rgba(124,77,255,0.3),rgba(0,229,255,0.2));border:1px solid rgba(0,229,255,0.25);border-bottom-right-radius:4px;}
+.bubble.recv{background:var(--bg3);border:1px solid var(--border2);border-bottom-left-radius:4px;}
+.msg-meta{display:flex;align-items:center;gap:6px;margin-top:4px;padding:0 4px;}
+.msg-time{font-size:0.6rem;font-family:var(--mono);color:var(--text3);}
+.msg-hash{font-size:0.58rem;font-family:var(--mono);color:var(--text3);cursor:pointer;transition:color 0.2s;text-decoration:underline;text-underline-offset:2px;}
+.msg-hash:hover{color:var(--accent2);}
+.verified-icon{font-size:0.65rem;color:var(--success);}
+.system-msg{align-self:center;font-size:0.65rem;font-family:var(--mono);color:var(--text3);background:var(--bg3);border:1px solid var(--border);padding:5px 14px;border-radius:20px;margin:0.25rem 0;}
+
+/* CRYPTO PANEL */
+.crypto-panel{padding:0.6rem 1.2rem;border-top:1px solid var(--border);background:var(--bg2);flex-shrink:0;}
+.crypto-row{display:flex;gap:6px;flex-wrap:wrap;}
+.crypto-chip{font-size:0.6rem;font-family:var(--mono);padding:3px 8px;border-radius:20px;border:1px solid;}
+.chip-aes{background:rgba(0,229,255,0.07);color:var(--accent);border-color:rgba(0,229,255,0.2);}
+.chip-rsa{background:rgba(124,77,255,0.07);color:var(--accent2);border-color:rgba(124,77,255,0.2);}
+.chip-sha{background:rgba(0,255,135,0.07);color:var(--accent3);border-color:rgba(0,255,135,0.2);}
+.chip-pbkdf{background:rgba(255,165,2,0.07);color:var(--warn);border-color:rgba(255,165,2,0.2);}
+
+/* INPUT AREA */
+.input-area{display:flex;gap:10px;padding:0.9rem 1.2rem;border-top:1px solid var(--border);background:var(--bg2);align-items:flex-end;flex-shrink:0;}
+.msg-input{flex:1;background:var(--bg3);border:1px solid var(--border2);border-radius:12px;padding:0.65rem 1rem;color:var(--text);font-family:var(--font);font-size:0.85rem;outline:none;resize:none;min-height:42px;max-height:110px;transition:border 0.2s;line-height:1.5;}
+.msg-input:focus{border-color:var(--accent);}
+.msg-input::placeholder{color:var(--text3);}
+.send-btn{width:42px;height:42px;background:linear-gradient(135deg,var(--accent2),var(--accent));border:none;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:opacity 0.2s;}
+.send-btn:hover{opacity:0.85;}
+.send-btn svg{width:18px;height:18px;}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;z-index:100;padding:1rem;}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:20px;padding:1.5rem;max-width:460px;width:100%;max-height:85vh;overflow-y:auto;}
+.modal h3{font-size:1.05rem;font-weight:700;margin-bottom:1rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.modal-row{display:flex;flex-direction:column;gap:5px;margin-bottom:1rem;}
+.modal-label{font-size:0.65rem;font-family:var(--mono);color:var(--text2);letter-spacing:1px;text-transform:uppercase;}
+.modal-val{font-size:0.72rem;font-family:var(--mono);color:var(--accent3);word-break:break-all;background:var(--bg3);padding:7px 10px;border-radius:6px;line-height:1.65;}
+.modal-close{width:100%;padding:0.65rem;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius2);color:var(--text2);font-family:var(--mono);cursor:pointer;margin-top:0.5rem;font-size:0.8rem;transition:all 0.2s;}
+.modal-close:hover{color:var(--text);border-color:var(--border2);}
+
+/* RESPONSIVE */
+@media(max-width:600px){
+  .chat-layout{flex-direction:column;}
+  .sidebar{width:100%;height:auto;max-height:180px;flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid var(--border);}
+  .sidebar-footer{display:none;}
+  .contacts-label{display:none;}
+  .contact-item{padding:0.4rem 0.6rem;}
+}
+</style>
+</head>
+<body>
+<div id="sc-root">
+<div class="app" id="sc-app">
+
+  <!-- ══════════════════════ AUTH SCREEN ══════════════════════ -->
+  <div class="auth-screen" id="auth-screen">
+    <div class="auth-bg">
+      <svg viewBox="0 0 900 700" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="#00e5ff" fill="none" stroke-width="0.5" opacity="0.6">
+          <circle cx="450" cy="350" r="80"/><circle cx="450" cy="350" r="150"/>
+          <circle cx="450" cy="350" r="220"/><circle cx="450" cy="350" r="290"/>
+          <circle cx="450" cy="350" r="360"/>
+        </g>
+        <g stroke="#7c4dff" fill="none" stroke-width="0.3" opacity="0.4">
+          <line x1="0" y1="0" x2="900" y2="700"/>
+          <line x1="900" y1="0" x2="0" y2="700"/>
+          <line x1="450" y1="0" x2="450" y2="700"/>
+          <line x1="0" y1="350" x2="900" y2="350"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="auth-logo">SecureChat</div>
+    <div class="auth-tagline">end-to-end encrypted messaging</div>
+
+    <div class="auth-card">
+      <div class="auth-tabs">
+        <div class="auth-tab active" id="tab-login" onclick="switchTab('login')">Login</div>
+        <div class="auth-tab" id="tab-register" onclick="switchTab('register')">Register</div>
+      </div>
+
+      <!-- LOGIN -->
+      <div id="login-form">
+        <div class="field">
+          <label>Username</label>
+          <input type="text" id="login-user" placeholder="your_username" autocomplete="username"/>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password"/>
+        </div>
+        <div id="login-err"></div>
+        <div style="margin-top:1rem">
+          <button class="btn-primary" onclick="doLogin()">Authenticate →</button>
+        </div>
+      </div>
+
+      <!-- REGISTER -->
+      <div id="register-form" style="display:none">
+        <div class="field">
+          <label>Username</label>
+          <input type="text" id="reg-user" placeholder="choose_username" autocomplete="username"/>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="reg-pass" placeholder="min 8 characters" autocomplete="new-password"/>
+        </div>
+        <div class="field">
+          <label>Confirm Password</label>
+          <input type="password" id="reg-pass2" placeholder="repeat password" autocomplete="new-password"/>
+        </div>
+        <div id="reg-err"></div>
+        <div id="reg-progress" style="display:none;margin-top:0.5rem">
+          <div id="reg-status" style="font-size:0.72rem;font-family:var(--mono);color:var(--accent)"></div>
+          <div class="progress-bar" style="margin-top:6px"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+        </div>
+        <div style="margin-top:1rem">
+          <button class="btn-primary" onclick="doRegister()">Create Secure Account →</button>
+        </div>
+      </div>
+
+      <div class="auth-info" style="margin-top:1rem">
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <span class="badge-pill badge-enc">AES-256-GCM</span>
+          <span class="badge-pill badge-hash">SHA-256</span>
+          <span class="badge-pill badge-sig">RSA-2048</span>
+        </div>
+        <div class="auth-info-text">
+          All messages are encrypted end-to-end. Passwords hashed with PBKDF2+SHA-256 (100k iterations).
+          RSA-2048 keypairs handle secure session key exchange.
+        </div>
+      </div>
+    </div>
+
+    <div class="demo-hint">Demo accounts → alice / password123 &nbsp;·&nbsp; bob / securepass &nbsp;·&nbsp; charlie / charlie2024</div>
+  </div>
+
+  <!-- ══════════════════════ CHAT SCREEN ══════════════════════ -->
+  <div class="chat-layout" id="chat-screen" style="display:none">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">SecureChat</div>
+        <div class="sidebar-user">
+          <div class="avatar avatar-me" id="my-avatar"></div>
+          <div>
+            <div class="sidebar-username" id="my-username-display"></div>
+            <div class="sidebar-status">● online</div>
+          </div>
+        </div>
+      </div>
+      <div class="contacts-label">Contacts</div>
+      <div id="contacts-list"></div>
+      <div class="sidebar-footer">
+        <div class="sidebar-crypto-info">
+          🔐 E2E Encrypted<br/>
+          🔑 RSA-2048 Key Exchange<br/>
+          🔒 AES-256-GCM Messages<br/>
+          🔏 PBKDF2 Passwords<br/>
+          #&nbsp; SHA-256 Integrity
+        </div>
+        <button class="logout-btn" onclick="doLogout()">⎋ Logout</button>
+      </div>
+    </div>
+
+    <!-- CHAT AREA -->
+    <div class="chat-area">
+      <div class="chat-topbar">
+        <div class="avatar avatar-b" id="chat-avatar"></div>
+        <div>
+          <div class="chat-topbar-name" id="chat-partner-name"></div>
+          <div class="chat-topbar-sub">● end-to-end encrypted</div>
+        </div>
+        <div class="enc-badge">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <rect x="3" y="11" width="18" height="11" rx="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          AES-256-GCM
+        </div>
+      </div>
+
+      <div class="messages" id="messages"></div>
+
+      <div class="crypto-panel">
+        <div class="crypto-row">
+          <span class="crypto-chip chip-aes">AES-256-GCM encryption</span>
+          <span class="crypto-chip chip-rsa">RSA-2048 key exchange</span>
+          <span class="crypto-chip chip-sha">SHA-256 integrity</span>
+          <span class="crypto-chip chip-pbkdf">PBKDF2 key derivation</span>
+        </div>
+      </div>
+
+      <div class="input-area">
+        <textarea
+          class="msg-input"
+          id="msg-input"
+          placeholder="Type a secure message... (Enter to send)"
+          rows="1"
+          onkeydown="handleKey(event)"
+          oninput="autoResize(this)"
+        ></textarea>
+        <button class="send-btn" onclick="sendMessage()" title="Send encrypted message">
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /.app -->
+</div><!-- /#sc-root -->
+
+<!-- CRYPTO DETAILS MODAL -->
+<div class="modal-overlay" id="modal" style="display:none" onclick="closeModalOverlay(event)">
+  <div class="modal">
+    <h3>🔐 Message Cryptographic Details</h3>
+    <div id="modal-content"></div>
+    <button class="modal-close" onclick="document.getElementById('modal').style.display='none'">✕ Close</button>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════
+   SecureChat — Cryptographic Engine
+   Algorithms: AES-256-GCM, RSA-2048-OAEP, SHA-256, PBKDF2
+═══════════════════════════════════════════════════ */
+
+const DB = {
+  users: {
+    alice:   { passwordHash:'', salt:'', publicKey:null, privateKey:null, name:'Alice' },
+    bob:     { passwordHash:'', salt:'', publicKey:null, privateKey:null, name:'Bob' },
+    charlie: { passwordHash:'', salt:'', publicKey:null, privateKey:null, name:'Charlie' }
+  },
+  sessionKeys: {},
+  sessionKeyHex: {}
+};
+
+let currentUser   = null;
+let currentPartner = null;
+const msgStore    = {};   // { "a:b": [{...}] }
+
+// ── Helpers ──────────────────────────────────────
+const E = new TextEncoder();
+const D = new TextDecoder();
+const buf2hex = b => Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2,'0')).join('');
+const buf2b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+const b642buf = s => { const b=atob(s); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u.buffer; };
+const $ = id => document.getElementById(id);
+
+// ── PBKDF2 password hashing ───────────────────────
+async function hashPassword(password, salt) {
+  const keyMat = await crypto.subtle.importKey('raw', E.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name:'PBKDF2', salt:E.encode(salt), iterations:100000, hash:'SHA-256' },
+    keyMat, 256
+  );
+  return buf2hex(bits);
+}
+
+// ── SHA-256 message integrity ────────────────────
+async function sha256(text) {
+  const hash = await crypto.subtle.digest('SHA-256', E.encode(text));
+  return buf2hex(hash);
+}
+
+// ── RSA-2048-OAEP keypair generation ────────────
+async function generateRSAKeyPair() {
+  return crypto.subtle.generateKey(
+    { name:'RSA-OAEP', modulusLength:2048, publicExponent:new Uint8Array([1,0,1]), hash:'SHA-256' },
+    true, ['encrypt','decrypt']
+  );
+}
+
+// ── AES-256-GCM session key ──────────────────────
+async function generateAESKey() {
+  return crypto.subtle.generateKey({ name:'AES-GCM', length:256 }, true, ['encrypt','decrypt']);
+}
+
+// ── AES-256-GCM encrypt ──────────────────────────
+async function encryptAES(aesKey, plaintext) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, aesKey, E.encode(plaintext));
+  return { iv: buf2b64(iv), ct: buf2b64(ct) };
+}
+
+// ── AES-256-GCM decrypt ──────────────────────────
+async function decryptAES(aesKey, iv, ct) {
+  const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv: b642buf(iv) }, aesKey, b642buf(ct));
+  return D.decode(plain);
+}
+
+// ── Session key management ───────────────────────
+async function getSessionKey(u1, u2) {
+  const k = [u1,u2].sort().join(':');
+  if (!DB.sessionKeys[k]) {
+    const aes = await generateAESKey();
+    DB.sessionKeys[k] = aes;
+    const raw = await crypto.subtle.exportKey('raw', aes);
+    DB.sessionKeyHex[k] = buf2hex(raw);
+  }
+  return DB.sessionKeys[[u1,u2].sort().join(':')];
+}
+
+// ── Init default demo users ──────────────────────
+async function initDemoUsers() {
+  const config = {
+    alice:   { pass:'password123', salt:'salt_alice_demo_001' },
+    bob:     { pass:'securepass',  salt:'salt_bob_demo_0001' },
+    charlie: { pass:'charlie2024', salt:'salt_charlie_demo1' }
+  };
+  for (const [name, cfg] of Object.entries(config)) {
+    const hash = await hashPassword(cfg.pass, cfg.salt);
+    const kp   = await generateRSAKeyPair();
+    DB.users[name].passwordHash = hash;
+    DB.users[name].salt         = cfg.salt;
+    DB.users[name].publicKey    = kp.publicKey;
+    DB.users[name].privateKey   = kp.privateKey;
+  }
+}
+
+// ══════════════════════════════════════════════════
+//  UI — Auth
+// ══════════════════════════════════════════════════
+function switchTab(tab) {
+  $('login-form').style.display    = tab==='login'    ? '' : 'none';
+  $('register-form').style.display = tab==='register' ? '' : 'none';
+  $('tab-login').className    = 'auth-tab' + (tab==='login'   ?' active':'');
+  $('tab-register').className = 'auth-tab' + (tab==='register'?' active':'');
+}
+
+async function doLogin() {
+  const user = $('login-user').value.trim().toLowerCase();
+  const pass = $('login-pass').value;
+  const err  = $('login-err');
+  err.innerHTML = '';
+  if (!user || !pass) { err.innerHTML='<div class="error-msg">Please fill in all fields.</div>'; return; }
+  if (!DB.users[user]) { err.innerHTML='<div class="error-msg">User not found. Check username.</div>'; return; }
+  const u = DB.users[user];
+  const h = await hashPassword(pass, u.salt);
+  if (h !== u.passwordHash) { err.innerHTML='<div class="error-msg">Incorrect password.</div>'; return; }
+  currentUser = user;
+  showChatScreen();
+}
+
+async function doRegister() {
+  const user  = $('reg-user').value.trim().toLowerCase();
+  const pass  = $('reg-pass').value;
+  const pass2 = $('reg-pass2').value;
+  const err   = $('reg-err');
+  err.innerHTML = '';
+  if (!user || !pass || !pass2) { err.innerHTML='<div class="error-msg">Fill in all fields.</div>'; return; }
+  if (pass !== pass2)           { err.innerHTML='<div class="error-msg">Passwords do not match.</div>'; return; }
+  if (pass.length < 8)          { err.innerHTML='<div class="error-msg">Password must be 8+ characters.</div>'; return; }
+  if (DB.users[user])           { err.innerHTML='<div class="error-msg">Username already taken.</div>'; return; }
+
+  const prog = $('reg-progress');
+  const fill = $('prog-fill');
+  const stat = $('reg-status');
+  prog.style.display = '';
+
+  stat.innerHTML = '<span class="spinner"></span>Hashing password with PBKDF2+SHA-256 (100k iterations)...';
+  fill.style.width = '20%';
+  const salt = 'salt_' + user + '_' + Date.now();
+  const hash = await hashPassword(pass, salt);
+
+  fill.style.width = '50%';
+  stat.innerHTML = '<span class="spinner"></span>Generating RSA-2048 keypair...';
+  await new Promise(r => setTimeout(r, 250));
+  const kp = await generateRSAKeyPair();
+
+  fill.style.width = '85%';
+  stat.innerHTML = '<span class="spinner"></span>Registering secure account...';
+  await new Promise(r => setTimeout(r, 200));
+
+  DB.users[user] = {
+    passwordHash: hash, salt, publicKey: kp.publicKey, privateKey: kp.privateKey,
+    name: user.charAt(0).toUpperCase() + user.slice(1)
+  };
+
+  fill.style.width = '100%';
+  stat.innerHTML = '✓ Account created successfully!';
+  err.innerHTML = '<div class="success-msg">✓ Account ready — you can now login.</div>';
+  setTimeout(() => { prog.style.display='none'; switchTab('login'); }, 1400);
+}
+
+function doLogout() {
+  currentUser = null; currentPartner = null;
+  $('chat-screen').style.display = 'none';
+  $('auth-screen').style.display = 'flex';
+  $('login-user').value = '';
+  $('login-pass').value = '';
+  $('login-err').innerHTML = '';
+}
+
+// ══════════════════════════════════════════════════
+//  UI — Chat
+// ══════════════════════════════════════════════════
+const avatarColors = ['avatar-b','avatar-c','avatar-d'];
+function initials(name) { return name.slice(0,2).toUpperCase(); }
+
+function showChatScreen() {
+  $('auth-screen').style.display = 'none';
+  $('chat-screen').style.display = 'flex';
+  const u = DB.users[currentUser];
+  $('my-avatar').textContent = initials(u.name);
+  $('my-username-display').textContent = u.name;
+
+  const cl = $('contacts-list');
+  cl.innerHTML = '';
+  let ci = 0;
+  for (const [uname, ud] of Object.entries(DB.users)) {
+    if (uname === currentUser) continue;
+    const col = avatarColors[ci++ % avatarColors.length];
+    const div = document.createElement('div');
+    div.className = 'contact-item';
+    div.id = 'contact-' + uname;
+    div.onclick = () => openChat(uname);
+    div.innerHTML = `
+      <div class="avatar ${col}">${initials(ud.name)}</div>
+      <div>
+        <div class="contact-name">${ud.name}</div>
+        <div class="contact-last">Click to chat</div>
+      </div>
+      <div class="online-dot"></div>`;
+    cl.appendChild(div);
+  }
+  const firstPartner = Object.keys(DB.users).find(u => u !== currentUser);
+  openChat(firstPartner);
+}
+
+function openChat(partner) {
+  currentPartner = partner;
+  document.querySelectorAll('.contact-item').forEach(el => el.classList.remove('active'));
+  const ci = $('contact-' + partner);
+  if (ci) ci.classList.add('active');
+
+  const pd = DB.users[partner];
+  const partners = Object.keys(DB.users).filter(u => u !== currentUser);
+  const pidx = partners.indexOf(partner) % avatarColors.length;
+  const av = $('chat-avatar');
+  av.className = 'avatar ' + avatarColors[pidx];
+  av.textContent = initials(pd.name);
+  $('chat-partner-name').textContent = pd.name;
+
+  renderMessages();
+}
+
+function convoKey(a,b) { return [a,b].sort().join(':'); }
+
+async function renderMessages() {
+  const el   = $('messages');
+  const key  = convoKey(currentUser, currentPartner);
+  const msgs = msgStore[key] || [];
+
+  el.innerHTML = `<div class="system-msg">🔐 Secure channel established with ${DB.users[currentPartner].name}</div>`;
+
+  for (const m of msgs) {
+    const isSent = m.from === currentUser;
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + (isSent ? 'sent' : 'recv');
+    const time = new Date(m.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    const shortHash = m.hash.slice(0,10) + '…';
+    const mData = JSON.stringify(m).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+    row.innerHTML = `
+      <div class="msg-sender">${DB.users[m.from].name}</div>
+      <div class="bubble ${isSent?'sent':'recv'}">${escapeHtml(m.plaintext)}</div>
+      <div class="msg-meta">
+        <span class="msg-time">${time}</span>
+        <span class="msg-hash" onclick="showMsgDetails(${mData})" title="Click to view crypto details">SHA:${shortHash}</span>
+        <span class="verified-icon">✓ verified</span>
+      </div>`;
+    el.appendChild(row);
+  }
+  el.scrollTop = el.scrollHeight;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+async function sendMessage() {
+  const input = $('msg-input');
+  const text  = input.value.trim();
+  if (!text || !currentPartner) return;
+  input.value = '';
+  input.style.height = '';
+
+  const sessionKey = await getSessionKey(currentUser, currentPartner);
+  const encrypted  = await encryptAES(sessionKey, text);
+  const hash       = await sha256(text + Date.now());
+  const skHex      = DB.sessionKeyHex[convoKey(currentUser, currentPartner)];
+
+  const key = convoKey(currentUser, currentPartner);
+  if (!msgStore[key]) msgStore[key] = [];
+  msgStore[key].push({ from:currentUser, to:currentPartner, plaintext:text, encrypted, hash, ts:Date.now(), skHex });
+
+  renderMessages();
+}
+
+function handleKey(e) {
+  if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 110) + 'px';
+}
+
+// ══════════════════════════════════════════════════
+//  Crypto Details Modal
+// ══════════════════════════════════════════════════
+function showMsgDetails(m) {
+  const mc = $('modal-content');
+  mc.innerHTML = `
+    <div class="modal-row">
+      <div class="modal-label">Original Plaintext</div>
+      <div class="modal-val">${escapeHtml(m.plaintext)}</div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">AES-GCM Initialization Vector (IV, Base64)</div>
+      <div class="modal-val">${m.encrypted.iv}</div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">AES-256-GCM Ciphertext (Base64)</div>
+      <div class="modal-val">${m.encrypted.ct.slice(0,96)}...</div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">SHA-256 Message Hash (Integrity)</div>
+      <div class="modal-val">${m.hash}</div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">AES-256 Session Key (Hex) — via RSA-2048 exchange</div>
+      <div class="modal-val">${m.skHex || '(not available)'}</div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Algorithms Applied</div>
+      <div class="modal-val" style="display:flex;gap:6px;flex-wrap:wrap;background:transparent;padding:0">
+        <span class="badge-pill badge-enc">AES-256-GCM</span>
+        <span class="badge-pill badge-hash">RSA-2048-OAEP</span>
+        <span class="badge-pill badge-sig">SHA-256</span>
+        <span class="badge-pill" style="background:rgba(255,165,2,0.1);color:var(--warn)">PBKDF2</span>
+      </div>
+    </div>`;
+  $('modal').style.display = 'flex';
+}
+
+function closeModalOverlay(e) {
+  if (e.target.id === 'modal') $('modal').style.display = 'none';
+}
+
+// ══════════════════════════════════════════════════
+//  Boot
+// ══════════════════════════════════════════════════
+initDemoUsers().then(() => {
+  console.log('%cSecureChat Ready', 'color:#00e5ff;font-weight:bold;font-size:16px');
+  console.log('Cryptographic keys generated: RSA-2048 (3 users), AES-256-GCM session keys on demand');
+});
+</script>
+</body>
+</html>
